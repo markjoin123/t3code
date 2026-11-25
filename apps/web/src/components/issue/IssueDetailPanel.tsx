@@ -38,6 +38,7 @@ import {
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useContext, useState, type ReactNode } from "react";
 
+import { useOpenLink } from "~/browser/useOpenLink";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { m } from "~/i18n/messages";
 import { issueEnvironment, refreshIssueLists } from "~/state/issues";
@@ -428,6 +429,7 @@ export function IssueDetailPanel({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const openLink = useOpenLink(threadRef);
   const detailAtom = issueEnvironment.detail({ environmentId, input: reference });
   const detailQuery = useEnvironmentQuery(detailAtom);
   const registry = useContext(RegistryContext);
@@ -612,14 +614,16 @@ export function IssueDetailPanel({
               {detail.scope}
             </span>
             <InlineButton
-              className={cn("shrink-0 font-medium", currentState.toneClassName)}
               aria-label={gt("Open {issue} on {provider}", {
                 issue: detail.displayKey,
                 provider: tracker.providerName,
               })}
-              render={<a href={detail.url} target="_blank" rel="noopener noreferrer" />}
+              onClick={(event) => void openLink(detail.url, { event }).catch(console.error)}
+              onAuxClick={(event) => {
+                if (event.button === 1) void openLink(detail.url, { event }).catch(console.error);
+              }}
             >
-              {detail.displayKey}
+              <span className={currentState.toneClassName}>{detail.displayKey}</span>
               <ExternalLinkIcon aria-hidden className="size-2.5" />
             </InlineButton>
             <span className="flex-1" />
