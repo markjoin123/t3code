@@ -1,8 +1,9 @@
-import type { EnvironmentId as EnvironmentIdType } from "@t3tools/contracts";
+import type { EnvironmentId as EnvironmentIdType } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
@@ -13,6 +14,7 @@ import {
   type PullRequestRoutingPermission,
   type StoredPullRequestRoutingPermission,
 } from "../connection/pullRequestRoutingPermissions.ts";
+import { groupUpdates } from "./groupedUpdates.ts";
 import {
   createAtomCommandScheduler,
   createRuntimeCommand,
@@ -35,10 +37,38 @@ export function* enabledEnvironmentIds(
   }
 }
 
+/** The user switched this environment off; an environment the catalog lacks is not off. */
+export function environmentTurnedOff(
+  catalog: EnvironmentCatalogState,
+  environmentId: EnvironmentIdType,
+): boolean {
+  return catalog.entries.get(environmentId)?.enabled === false;
+}
+
 const EMPTY_ENVIRONMENT_CATALOG_STATE: EnvironmentCatalogState = Object.freeze({
   isReady: false,
   entries: new Map(),
 });
+
+export function createCheckHttpOriginCommand<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, E>,
+) {
+  return createRuntimeCommand(runtime, {
+    label: "environment-catalog:check-http-origin",
+    execute: (environmentId: EnvironmentIdType) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) =>
+          registry.run(
+            environmentId,
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.flatMap((supervisor) => supervisor.checkHttpOrigin ?? Effect.void),
+            ),
+          ),
+        ),
+        Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }),
+      ),
+  });
+}
 
 export function createEnvironmentCatalogAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, E>,
@@ -107,16 +137,18 @@ export function createEnvironmentCatalogAtoms<R, E>(
   ).pipe(Atom.withLabel("environment-network-status-value"));
 
   const stateAtom = Atom.family((environmentId: EnvironmentIdType) =>
-    runtime.atom(
-      followStreamInEnvironment(
-        environmentId,
-        Stream.unwrap(
-          EnvironmentSupervisor.EnvironmentSupervisor.pipe(
-            Effect.map((supervisor) => SubscriptionRef.changes(supervisor.state)),
+    groupUpdates(
+      runtime.atom(
+        followStreamInEnvironment(
+          environmentId,
+          Stream.unwrap(
+            EnvironmentSupervisor.EnvironmentSupervisor.pipe(
+              Effect.map((supervisor) => SubscriptionRef.changes(supervisor.state)),
+            ),
           ),
         ),
+        { initialValue: AVAILABLE_CONNECTION_STATE },
       ),
-      { initialValue: AVAILABLE_CONNECTION_STATE },
     ),
   );
 
@@ -161,6 +193,15 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.setEnabled(input.environmentId, input.enabled)),
       ),
   });
+  const setPinned = createRuntimeCommand(runtime, {
+    label: "environment-catalog:set-pinned",
+    scheduler: commandScheduler,
+    concurrency: serial,
+    execute: (input: { readonly environmentId: EnvironmentIdType; readonly pinned: boolean }) =>
+      EnvironmentRegistry.EnvironmentRegistry.pipe(
+        Effect.flatMap((registry) => registry.setPinned(input.environmentId, input.pinned)),
+      ),
+  });
   const removeRoute = createRuntimeCommand(runtime, {
     label: "environment-catalog:remove-route",
     scheduler: commandScheduler,
@@ -191,6 +232,7 @@ export function createEnvironmentCatalogAtoms<R, E>(
         Effect.flatMap((registry) => registry.retryNow(environmentId)),
       ),
   });
+  const checkHttpOrigin = createCheckHttpOriginCommand(runtime);
 
   return {
     catalogAtom,
@@ -207,6 +249,8 @@ export function createEnvironmentCatalogAtoms<R, E>(
     reorderRoutes,
     removeRelayEnvironments,
     retryNow,
+    checkHttpOrigin,
     setEnabled,
+    setPinned,
   };
 }
