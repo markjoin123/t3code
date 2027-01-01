@@ -469,7 +469,25 @@ export function evaluatePullRequestWatch(
     if (digest !== null) reportedPreMergeFailures = { remarkId: remark.id, digest };
     else if (reportedPreMergeFailures?.remarkId === remark.id) reportedPreMergeFailures = undefined;
   }
-  if (actionable.length > 0) changes.push({ kind: "remarks", remarks: actionable });
+  // Dismissal keeps the original submittedAt, so a seen review would otherwise never look new.
+  const isDismissedReview = (remark: PullRequestComment) =>
+    remark.kind === "review" && remark.reviewState?.toUpperCase() === "DISMISSED";
+  let dismissedReviewIds = watch.dismissedReviewIds;
+  const told = [...actionable];
+  if (remarks !== null) {
+    const dismissedNow = remarks.filter(isDismissedReview);
+    if (dismissedReviewIds === undefined) {
+      dismissedReviewIds = dismissedNow.map((remark) => remark.id);
+    } else {
+      const known = new Set(dismissedReviewIds);
+      const seen = new Set(told.map((remark) => remark.id));
+      for (const remark of dismissedNow) {
+        if (!known.has(remark.id) && !seen.has(remark.id)) told.push(remark);
+      }
+      dismissedReviewIds = [...new Set([...dismissedReviewIds, ...dismissedNow.map((r) => r.id)])];
+    }
+  }
+  if (told.length > 0) changes.push({ kind: "remarks", remarks: told });
   const latest = Math.max(through, ...fresh.map((remark) => Date.parse(activeAt(remark))));
   const atLatest = fresh.filter((remark) => Date.parse(activeAt(remark)) === latest);
   const remarksThrough = latest === through ? watch.remarksThrough : activeAt(atLatest[0]!);
@@ -527,6 +545,7 @@ export function evaluatePullRequestWatch(
       awaitingApproval,
       remarksThrough,
       remarkIds,
+      ...(dismissedReviewIds !== undefined && { dismissedReviewIds }),
       ...(reportedPreMergeFailures !== undefined && { reportedPreMergeFailures }),
       conflicting,
       rebaseRequired,

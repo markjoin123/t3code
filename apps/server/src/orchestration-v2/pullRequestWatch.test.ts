@@ -907,6 +907,27 @@ describe("evaluatePullRequestWatch", () => {
     assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), comments).changes, []);
   });
 
+  // regression: #70269 dismissing a review leaves createdAt unchanged, so the watch never woke
+  it("wakes once when a previously seen review is dismissed", () => {
+    const review: PullRequestComment = {
+      id: "review:3292",
+      kind: "review",
+      author: { login: "reviewer", name: null, avatarUrl: null },
+      body: "Please fix this.",
+      createdAt: "2026-10-02T11:00:00Z",
+      url: "https://github.com/o/r/pull/1#review-3292",
+      path: null,
+      reviewState: "CHANGES_REQUESTED",
+    };
+    const watching = watch({ headSha: "aaaaaaaaaa" });
+    const first = evaluatePullRequestWatch(watching, detail(), [review]);
+    assert.deepEqual(first.changes, []);
+    const dismissed = { ...review, reviewState: "DISMISSED" };
+    const report = evaluatePullRequestWatch(first.next, detail(), [dismissed]);
+    assert.deepEqual(report.changes, [{ kind: "remarks", remarks: [dismissed] }]);
+    assert.deepEqual(evaluatePullRequestWatch(report.next, detail(), [dismissed]).changes, []);
+  });
+
   it("skips routine Vercel deployments but reports actionable edits to the same table", () => {
     const updated =
       '<relative-time datetime="2026-10-02T12:05:00.000Z">Oct 2, 2026 12:05pm UTC</relative-time>';

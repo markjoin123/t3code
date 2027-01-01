@@ -238,6 +238,10 @@ export interface IssueCommentConnection extends Schema.Struct.Type<typeof IssueC
 
 /** A review object for a given pull request. */
 export const ReviewsNodesPullRequestReview = Schema.Struct({
+  /** The Node ID of the PullRequestReview object */
+  id: Shared.ID,
+  /** Identifies the current state of the pull request review. */
+  state: GraphQL.enumLiterals(Shared.PullRequestReviewState.literals),
   /** The moment the editor made the last edit */
   lastEditedAt: Schema.NullOr(Shared.DateTime)
 })
@@ -757,7 +761,7 @@ export const PullRequestWatchFingerprint = GraphQL.query("PullRequestWatchFinger
       { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...", "WatchFields", " mergeQueueRemovals:timelineItems(itemTypes:[REMOVED_FROM_MERGE_QUEUE_EVENT])@include(if:$", "mergeQueue", "){filteredCount}}}"] }
     ],
     fragments: [
-      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}}}}"] }
+      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{id state lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}}}}"] }
     ]
   },
   variables: {
@@ -797,7 +801,7 @@ export const PullRequestWatchFingerprintLegacy = GraphQL.query("PullRequestWatch
       { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){...", "WatchFields", "}}"] }
     ],
     fragments: [
-      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}}}}"] }
+      { name: "WatchFields", body: ["on PullRequest{state mergeable headRefOid comments(first:100 orderBy:{field:UPDATED_AT direction:DESC}){totalCount nodes{lastEditedAt}}reviews(last:100){totalCount nodes{id state lastEditedAt}}reviewThreads{totalCount}commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes@include(if:$", "checkIds", "){__typename...on CheckRun{id}}pageInfo@include(if:$", "checkIds", "){hasNextPage}checkRunCountsByState{state count}statusContextCountsByState{state count}}}}}}}"] }
     ]
   },
   variables: {

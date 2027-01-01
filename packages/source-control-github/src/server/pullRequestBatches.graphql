@@ -231,6 +231,8 @@ fragment WatchFields on PullRequest {
   reviews(last: 100) {
     totalCount
     nodes {
+      id
+      state
       lastEditedAt
     }
   }

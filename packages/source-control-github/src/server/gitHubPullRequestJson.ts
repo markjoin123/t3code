@@ -1287,6 +1287,11 @@ export function toPullRequestWatchFingerprint(
       newestEdit(pr.comments),
       pr.reviews?.totalCount ?? 0,
       newestEdit(pr.reviews),
+      // Dismissal keeps lastEditedAt and the review count; only state changes.
+      (pr.reviews?.nodes ?? [])
+        .flatMap((node) => (node == null ? [] : [`${node.id}:${node.state}`]))
+        .toSorted()
+        .join(","),
       pr.reviewThreads.totalCount,
     ].join(" "),
   };

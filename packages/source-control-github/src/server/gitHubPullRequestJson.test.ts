@@ -1254,6 +1254,7 @@ describe("pull request watch fingerprints", () => {
       readonly hasNextPage?: boolean;
       readonly commentEditedAt: string | null;
       readonly reviews: number;
+      readonly reviewState?: string;
       readonly removals: number;
       readonly timelineItems: number;
     }) => ({
@@ -1261,7 +1262,19 @@ describe("pull request watch fingerprints", () => {
       mergeable: "MERGEABLE",
       headRefOid: "abc123",
       comments: { totalCount: 1, nodes: [{ lastEditedAt: input.commentEditedAt }] },
-      reviews: { totalCount: input.reviews, nodes: [] },
+      reviews: {
+        totalCount: input.reviews,
+        nodes:
+          input.reviews === 0
+            ? []
+            : [
+                {
+                  id: "REV_1",
+                  state: input.reviewState ?? "CHANGES_REQUESTED",
+                  lastEditedAt: null,
+                },
+              ],
+      },
       reviewThreads: { totalCount: 0 },
       mergeQueueRemovals: { totalCount: input.timelineItems, filteredCount: input.removals },
       commits: {
@@ -1299,6 +1312,7 @@ describe("pull request watch fingerprints", () => {
     const checkFinished = fingerprint({ ...base, running: 1, failed: 1 });
     const summaryEdited = fingerprint({ ...base, commentEditedAt: "2026-10-05T23:47:43Z" });
     const replied = fingerprint({ ...base, reviews: 2 });
+    const dismissed = fingerprint({ ...base, reviewState: "DISMISSED" });
 
     expect(checkFinished.status).not.toBe(before.status);
     expect(checkFinished.remarks).toBe(before.remarks);
@@ -1312,6 +1326,8 @@ describe("pull request watch fingerprints", () => {
     expect(summaryEdited.remarks).not.toBe(before.remarks);
     expect(summaryEdited.status).toBe(before.status);
     expect(replied.remarks).not.toBe(before.remarks);
+    expect(dismissed.remarks).not.toBe(before.remarks);
+    expect(dismissed.status).toBe(before.status);
     // Queued and dropped between two passes leaves the head and its checks as they were.
     const dropped = fingerprint({ ...base, removals: 1, timelineItems: 5 });
     expect(dropped.status).not.toBe(before.status);
