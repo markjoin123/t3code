@@ -3,13 +3,13 @@ import {
   type DeviceActionInput,
   type DeviceActionType,
   type DeviceForegroundApp,
-  DeviceOperationError,
-  DeviceActionUnavailableError,
   type DeviceOrientation,
   type DevicePlatform,
   type DeviceSettings,
   type DeviceTextSize,
-} from "@t3tools/contracts";
+  DeviceOperationError,
+  DeviceActionUnavailableError,
+} from "@t3tools/contracts/device";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -102,10 +102,8 @@ const textSizeFromIos = (category: string): DeviceTextSize | undefined => {
   );
   if (entry) return entry[0];
   if (category.startsWith("accessibility")) return "extra-large";
-  if (category.includes("extra")) return "large";
-  return category === "extra-small" || category === "small" || category === "medium"
-    ? "small"
-    : "default";
+  if (category === "extra-small" || category === "small" || category === "medium") return "small";
+  return category.includes("extra") ? "large" : "default";
 };
 
 const textSizeFromAndroid = (scale: number): DeviceTextSize => {

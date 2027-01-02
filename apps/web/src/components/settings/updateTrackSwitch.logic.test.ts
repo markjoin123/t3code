@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateChannel, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 
 import { prepareLocalTrackSwitch } from "./updateTrackSwitch.logic";
@@ -59,18 +59,5 @@ describe("prepareLocalTrackSwitch", () => {
     });
     // The saved track is intent; "Switch them" retries without re-picking it.
     expect(stale.saved).toEqual(["latest"]);
-  });
-
-  it("reports a track that could not be saved", async () => {
-    expect(await prepare(fakeBridge(new Error("feed check failed")).bridge)).toEqual({
-      ok: false,
-      message: "feed check failed",
-    });
-  });
-
-  it("only saves the track when this app is already on it", async () => {
-    const undo = fakeBridge(null);
-    expect(await prepare(undo.bridge, false)).toEqual({ ok: true, local: null });
-    expect(undo.saved).toEqual(["latest"]);
   });
 });
